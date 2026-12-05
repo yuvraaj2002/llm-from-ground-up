@@ -33,6 +33,7 @@ class ModelConfig:
     n_kv_heads: int = 2
     ffn_dim: int = 1024
     embed_init_std: float = 0.02
+    rms_norm_eps: float = 1e-5
 
 
 DEFAULT_MODEL = ModelConfig()
