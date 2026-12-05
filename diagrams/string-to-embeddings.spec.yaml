@@ -1,0 +1,32 @@
+title: From strings to embeddings (batch of 4, pad to N=6)
+layout: flow
+theme: clean
+box_width: 210
+box_height: 150
+gap: 32
+nodes:
+  - id: batch
+    label: "Batch B=4 strings\nraw text inputs"
+    kind: input
+  - id: tok
+    label: "Tokenizer\nlengths e.g.\n6, 3, 4, 2"
+    kind: process
+  - id: pad
+    label: "Pad to max\nN = 6\n(shorter → PAD)"
+    kind: process
+  - id: ids
+    label: "Token ids\nshape (B, N)\n(4, 6)"
+    kind: data
+  - id: emb
+    label: "Embedding\nlookup"
+    kind: model
+  - id: out
+    label: "Embeddings\n(B, N, E)\n(4, 6, E)"
+    kind: data
+edges:
+  - [batch, tok]
+  - [tok, pad]
+  - [pad, ids]
+  - [ids, emb]
+  - [emb, out]
+note: "B = batch   ·   N = padded seq length (max in batch = 6 here)   ·   E = embedding dim   ·   N ≤ context window"

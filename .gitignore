@@ -50,3 +50,6 @@ outputs/
 data/raw/
 data/processed/
 data/cache/
+
+# Personal learning notes (local only)
+learning.md

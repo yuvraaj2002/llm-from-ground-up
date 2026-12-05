@@ -1,0 +1,28 @@
+title: "Full model pipeline (horizontal)"
+layout: flow
+theme: clean
+box_width: 200
+box_height: 120
+gap: 36
+nodes:
+  - id: emb
+    label: "Embeddings\n(B, N, E)\ntable (V, E)"
+    kind: data
+  - id: blocks
+    label: "Decoder blocks\n× L\n(see layer band ↓)"
+    kind: model
+  - id: fnorm
+    label: "Final\nRMSNorm"
+    kind: process
+  - id: head
+    label: "Tied LM head\nE → V"
+    kind: data
+  - id: logits
+    label: "Logits\n(B, N, V)\n+ CE loss"
+    kind: note
+edges:
+  - [emb, blocks]
+  - [blocks, fnorm]
+  - [fnorm, head]
+  - [head, logits]
+note: "B=batch · N=seq · E=width · V=vocab · L=#blocks · Attention is causal (past only)."
