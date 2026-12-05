@@ -34,7 +34,7 @@ Source: [`roneneldan/TinyStories`](https://huggingface.co/datasets/roneneldan/Ti
 ## Train tokenizer
 
 ```bash
-uv run python scripts/train_tokenizer.py                   # vocab 8192 on full train split
-uv run python scripts/train_tokenizer.py --max-texts 2000  # faster smoke run
+uv run python scripts/train_tokenizer.py              # vocab 4096 on 2000 stories (default)
+uv run python scripts/train_tokenizer.py --all-texts  # full train split (slow)
 uv run python scripts/train_tokenizer.py --demo-only
 ```

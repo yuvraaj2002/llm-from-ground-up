@@ -22,8 +22,8 @@ Decoder-only Transformer with RoPE, Pre-RMSNorm, SwiGLU, and tied embeddings.
 
 | | Value |
 |---|---:|
-| Parameters (approx.) | 12.59M |
-| Vocabulary | 8,192 |
+| Parameters (approx.) | ~11M |
+| Vocabulary | 4,096 |
 | Context length | 512 |
 | Hidden dim / blocks | 384 / 6 |
 | Heads (Q / KV) | 6 / 2 |
@@ -70,10 +70,11 @@ See [`data/README.md`](./data/README.md) for layout details.
 
 ## Tokenizer
 
-Train a byte-level BPE on the TinyStories **train** split (vocab = 8192):
+Train a byte-level BPE on the TinyStories **train** split (vocab = 4096):
 
 ```bash
-uv run python scripts/train_tokenizer.py
+uv run python scripts/train_tokenizer.py              # 2000 stories (fast default)
+uv run python scripts/train_tokenizer.py --all-texts  # full train split (slow)
 uv run python scripts/train_tokenizer.py --demo-only
 ```
 

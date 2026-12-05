@@ -9,12 +9,14 @@ Layout of the vocabulary (fixed):
 
 Training only looks at the train-split text. Special tokens are reserved
 up front and are never produced by the merge loop.
+
+BPE training is CPU-only (pair counting / rewriting). MPS does not help.
 """
 
 from __future__ import annotations
 
 import json
-from collections import Counter
+from collections import defaultdict
 from pathlib import Path
 from typing import Iterable, Iterator
 
@@ -28,27 +30,68 @@ BYTE_OFFSET = len(SPECIAL_TOKENS)  # 3
 NUM_BYTE_TOKENS = 256
 BASE_VOCAB_SIZE = BYTE_OFFSET + NUM_BYTE_TOKENS  # 259
 
+# Document boundary inside the flat training stream. Never merged.
+_SEP = -1
+
 
 def _bytes_to_ids(text: str) -> list[int]:
     """UTF-8 bytes → initial token ids (no merges applied)."""
     return [b + BYTE_OFFSET for b in text.encode("utf-8")]
 
 
-def _get_pair_counts(sequences: list[list[int]]) -> Counter[tuple[int, int]]:
-    counts: Counter[tuple[int, int]] = Counter()
-    for ids in sequences:
-        counts.update(zip(ids, ids[1:]))
+def _flatten_with_sep(sequences: list[list[int]]) -> list[int]:
+    """Join stories into one stream with SEP between docs."""
+    flat: list[int] = []
+    for i, ids in enumerate(sequences):
+        if i:
+            flat.append(_SEP)
+        flat.extend(ids)
+    return flat
+
+
+def _count_pairs(ids: list[int]) -> dict[tuple[int, int], int]:
+    counts: dict[tuple[int, int], int] = defaultdict(int)
+    for a, b in zip(ids, ids[1:]):
+        if a == _SEP or b == _SEP:
+            continue
+        counts[a, b] += 1
     return counts
 
 
-def _merge_pair(ids: list[int], pair: tuple[int, int], new_id: int) -> list[int]:
-    """Replace every non-overlapping occurrence of `pair` with `new_id`."""
+def _merge_pair_update_counts(
+    ids: list[int],
+    pair: tuple[int, int],
+    new_id: int,
+    counts: dict[tuple[int, int], int],
+) -> list[int]:
+    """Left-to-right non-overlapping merge + incremental pair-count updates.
+
+    Avoids a full O(n) recount after every merge (the old bottleneck).
+    """
     a, b = pair
+    counts[pair] = 0
     out: list[int] = []
     i = 0
     n = len(ids)
     while i < n:
         if i + 1 < n and ids[i] == a and ids[i + 1] == b:
+            left = out[-1] if out else None
+            right = ids[i + 2] if i + 2 < n else None
+
+            if left is not None and left != _SEP and a != _SEP:
+                key = (left, a)
+                if key in counts:
+                    counts[key] -= 1
+            if right is not None and b != _SEP and right != _SEP:
+                key = (b, right)
+                if key in counts:
+                    counts[key] -= 1
+
+            if left is not None and left != _SEP:
+                counts[left, new_id] += 1
+            if right is not None and right != _SEP:
+                counts[new_id, right] += 1
+
             out.append(new_id)
             i += 2
         else:
@@ -129,17 +172,23 @@ class BPETokenizer:
         self.merges = []
         self.merge_ranks = {}
 
+        # One flat stream + incremental pair counts (CPU). Much faster than
+        # rescanning every story after each merge.
+        ids = _flatten_with_sep(sequences)
+        counts = _count_pairs(ids)
+
         n_merges = vocab_size - BASE_VOCAB_SIZE
         iterator: Iterator[int] = range(n_merges)
         if show_progress:
             iterator = tqdm(iterator, desc="BPE merges", unit="merge")
 
         for _ in iterator:
-            counts = _get_pair_counts(sequences)
-            if not counts:
-                break
-            best_pair, best_count = counts.most_common(1)[0]
-            if best_count < 2:
+            best_pair = None
+            best_count = 1
+            for pair, count in counts.items():
+                if count > best_count:
+                    best_pair, best_count = pair, count
+            if best_pair is None:
                 break
 
             new_id = BASE_VOCAB_SIZE + len(self.merges)
@@ -147,7 +196,13 @@ class BPETokenizer:
             self.merge_ranks[best_pair] = len(self.merges) - 1
             self.vocab[new_id] = self.vocab[best_pair[0]] + self.vocab[best_pair[1]]
 
-            sequences = [_merge_pair(ids, best_pair, new_id) for ids in sequences]
+            ids = _merge_pair_update_counts(ids, best_pair, new_id, counts)
+
+            # Drop dead entries occasionally so max(...) stays cheap
+            if len(self.merges) % 500 == 0:
+                counts = defaultdict(
+                    int, {p: c for p, c in counts.items() if c > 0}
+                )
 
     # ---------------------------------------------------------------- encode
 
@@ -191,7 +246,6 @@ class BPETokenizer:
             if piece is None:
                 continue
             if tid in (PAD_ID, BOS_ID, EOS_ID):
-                # Keep special token text only when skip_special=False.
                 chunks.append(piece)
             else:
                 chunks.append(piece)
@@ -204,7 +258,6 @@ class BPETokenizer:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        # vocab values as hex so JSON stays ASCII-safe for raw bytes
         vocab_hex = {str(k): v.hex() for k, v in self.vocab.items()}
         payload = {
             "version": 1,

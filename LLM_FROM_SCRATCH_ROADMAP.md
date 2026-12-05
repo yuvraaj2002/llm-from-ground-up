@@ -18,8 +18,8 @@ M3 MacBook Air, 24 GB unified memory. **Default device = MPS** via `mini_llm.dev
 
 | | Value |
 |---|---:|
-| Params (approx.) | 12.59M |
-| Vocab | 8,192 |
+| Params (approx.) | ~11M |
+| Vocab | 4,096 |
 | Context | 512 |
 | Hidden / blocks | 384 / 6 |
 | Heads (Q / KV) | 6 / 2 |

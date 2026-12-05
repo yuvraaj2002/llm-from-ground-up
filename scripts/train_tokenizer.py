@@ -1,9 +1,11 @@
 """Train a byte-level BPE tokenizer on TinyStories train text.
 
+BPE training is CPU-only (pair counting). MPS / GPU does not speed this up.
+
 Examples:
-  uv run python scripts/train_tokenizer.py                 # train BPE (vocab 8192) on full train split
-  uv run python scripts/train_tokenizer.py --max-texts 2000  # same, but only first 2000 stories (faster)
-  uv run python scripts/train_tokenizer.py --demo-only       # load saved tokenizer and print round-trips
+  uv run python scripts/train_tokenizer.py                 # vocab 4096 on 2000 stories (~few min)
+  uv run python scripts/train_tokenizer.py --all-texts     # use full train split (much slower)
+  uv run python scripts/train_tokenizer.py --demo-only     # load saved tokenizer and print round-trips
 """
 
 from __future__ import annotations
@@ -20,7 +22,8 @@ from mini_llm.tokenizer import BASE_VOCAB_SIZE, BPETokenizer
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data" / "raw" / "tinystories"
 DEFAULT_OUT_DIR = PROJECT_ROOT / "data" / "processed" / "tokenizer"
-DEFAULT_VOCAB_SIZE = 8192
+DEFAULT_VOCAB_SIZE = 4096
+DEFAULT_MAX_TEXTS = 2000  # enough for TinyStories BPE; full split is optional
 
 
 def parse_args() -> argparse.Namespace:
@@ -46,8 +49,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--max-texts",
         type=int,
-        default=None,
-        help="Optional cap on train stories used for BPE (default: all)",
+        default=DEFAULT_MAX_TEXTS,
+        help=f"Cap on train stories used for BPE (default: {DEFAULT_MAX_TEXTS})",
+    )
+    parser.add_argument(
+        "--all-texts",
+        action="store_true",
+        help="Use the full train split (slow; overrides --max-texts)",
     )
     parser.add_argument(
         "--demo-only",
@@ -125,7 +133,8 @@ def main() -> None:
             f"(got {args.vocab_size})"
         )
 
-    texts = _iter_train_texts(args.data_dir, args.max_texts)
+    max_texts = None if args.all_texts else args.max_texts
+    texts = _iter_train_texts(args.data_dir, max_texts)
     print(f"Training BPE on {len(texts):,} train stories → vocab_size={args.vocab_size}")
 
     tok = BPETokenizer()
