@@ -12,20 +12,21 @@ This project sits between a completed decision-model project (representation lea
 
 - Implement the model, BPE learning algorithm, training loop, and decoding yourself in PyTorch.
 - Use libraries for tensor ops, dataset access, and experiment tracking; use reference code to validate correctness, not as a substitute for learning.
-- No pretrained weights in the main experiment. Train the tokenizer on training data only.
-- Start small, establish correctness, then scale.
+- No pretrained weights. Train the tokenizer on training data only.
 - Keep the repository reproducible: seeds, dataset provenance, configs, environment versions, and checkpoints.
 
 ## Target architecture
 
-Decoder-only Transformer with RoPE, Pre-RMSNorm, SwiGLU, and tied embeddings. Development targets an M3 MacBook Air (24 GB) with PyTorch MPS where supported.
+Decoder-only Transformer with RoPE, Pre-RMSNorm, SwiGLU, and tied embeddings.  
+**Hardware:** M3 MacBook Air, 24 GB unified memory — all PyTorch work defaults to **MPS** (`mini_llm.device.get_device()`). BPE tokenizer training stays on CPU (no GPU benefit).
 
-| | Debug model | Main model |
-|---|---:|---:|
-| Parameters (approx.) | 0.53M | 12.59M |
-| Vocabulary | 1,024 | 8,192 |
-| Context length | 128 | 512 |
-| Hidden dim / blocks | 128 / 2 | 384 / 6 |
+| | Value |
+|---|---:|
+| Parameters (approx.) | 12.59M |
+| Vocabulary | 8,192 |
+| Context length | 512 |
+| Hidden dim / blocks | 384 / 6 |
+| Heads (Q / KV) | 6 / 2 |
 
 ## Roadmap (high level)
 
@@ -52,7 +53,7 @@ automatically. Cursor/VS Code is pointed at `.venv` via `.vscode/settings.json`.
 
 ```bash
 uv sync
-uv run python main.py
+uv run python main.py   # should print device=mps + a matmul smoke test
 ```
 
 ## Data
@@ -60,13 +61,24 @@ uv run python main.py
 Primary pretraining corpus: [TinyStories](https://huggingface.co/datasets/roneneldan/TinyStories).
 
 ```bash
-uv run python scripts/download_tinystories.py          # debug subset → data/raw/tinystories
+uv run python scripts/download_tinystories.py          # working subset → data/raw/tinystories
 uv run python scripts/download_tinystories.py --load-only
 uv run python scripts/download_tinystories.py --full --force   # full dataset
 ```
 
 See [`data/README.md`](./data/README.md) for layout details.
 
+## Tokenizer
+
+Train a byte-level BPE on the TinyStories **train** split (vocab = 8192):
+
+```bash
+uv run python scripts/train_tokenizer.py
+uv run python scripts/train_tokenizer.py --demo-only
+```
+
+Artifacts land in `data/processed/tokenizer/`. Core class: `src/mini_llm/tokenizer.py`.
+
 ## Status
 
-Repository initialized. Implementation work starts from Phase 0 in the roadmap.
+Components 0–1 done (bootstrap + BPE tokenizer). Next: tokenized data loading / `(x, y)` batches.

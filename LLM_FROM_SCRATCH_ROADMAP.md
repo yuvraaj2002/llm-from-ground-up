@@ -10,24 +10,23 @@ Practical build plan: next-token prediction → small decoder-only Transformer �
 
 - Implement tokenizer, model, training loop, and decoding yourself in PyTorch.
 - No pretrained weights. Train the tokenizer on the **train** split only.
-- Start with the debug model; scale only after the pipeline runs end-to-end.
-- Keep configs, seeds, and checkpoints reproducible.
+- One target config (below). Keep configs, seeds, and checkpoints reproducible.
 
 ## Target model
 
-M3 MacBook Air, 24 GB. Prefer MPS; use CPU for tiny checks.
+M3 MacBook Air, 24 GB unified memory. **Default device = MPS** via `mini_llm.device.get_device()`. Use CPU only for tiny logic checks / BPE (tokenizer has no tensors).
 
-| | Debug | Main |
-|---|---:|---:|
-| Params (approx.) | 0.53M | 12.59M |
-| Vocab | 1,024 | 8,192 |
-| Context | 128 | 512 |
-| Hidden / blocks | 128 / 2 | 384 / 6 |
-| Heads (Q / KV) | 4 / 4 | 6 / 2 |
-| Head dim | 32 | 64 |
-| FFN (SwiGLU) | 352 | 1,024 |
-| Position / norm | RoPE / Pre-RMSNorm | same |
-| Embeddings | tied | tied |
+| | Value |
+|---|---:|
+| Params (approx.) | 12.59M |
+| Vocab | 8,192 |
+| Context | 512 |
+| Hidden / blocks | 384 / 6 |
+| Heads (Q / KV) | 6 / 2 |
+| Head dim | 64 |
+| FFN (SwiGLU) | 1,024 |
+| Position / norm | RoPE / Pre-RMSNorm |
+| Embeddings | tied |
 
 Start with MHA; add GQA once MHA works. Optimizer starting point: AdamW, lr `3e-4`, betas `(0.9, 0.95)`, weight decay `0.1`, grad clip `1.0`, warmup + cosine, float32 first.
 
@@ -48,10 +47,11 @@ TinyStories → BPE tokenizer → token windows (x, y=shift)
 
 ### 1 — Tokenizer
 
-- [ ] Byte-level BPE: train merges on **train** text only
-- [ ] Special tokens: BOS / EOS / PAD
-- [ ] `encode` / `decode`, save/load tokenizer artifacts
-- [ ] Quick round-trip checks (ascii, unicode, emoji)
+- [x] Byte-level BPE: train merges on **train** text only (`src/mini_llm/tokenizer.py`)
+- [x] Special tokens: BOS / EOS / PAD
+- [x] `encode` / `decode`, save/load tokenizer artifacts
+- [x] Quick round-trip checks (ascii, unicode, emoji)
+- [x] Train script: `scripts/train_tokenizer.py` → `data/processed/tokenizer/`
 
 ### 2 — Data loading
 
@@ -79,7 +79,6 @@ Build and unit-smoke each piece, then stack:
 - [ ] LR warmup + cosine
 - [ ] Log train/val loss, tokens/sec
 - [ ] Checkpoint / resume (model, opt, step, config)
-- [ ] Debug model first, then main
 
 ### 5 — Generation
 
@@ -91,13 +90,13 @@ Build and unit-smoke each piece, then stack:
 ### 6 — Sanity checks (lightweight)
 
 - [ ] Val loss moves down; samples look like stories
-- [ ] Debug model can overfit a tiny slice
+- [ ] Can overfit a tiny slice (pipeline sanity)
 - [ ] Optional: one or two ablations (e.g. MHA vs GQA) if useful
 
 ## Suggested layout
 
 ```text
-configs/           # debug.yaml, main.yaml
+configs/           # model.yaml
 src/mini_llm/      # tokenizer, data, model modules, train, generate
 scripts/           # download, train_tokenizer, train, generate
 tests/             # small component checks
@@ -112,7 +111,7 @@ checkpoints/       # gitignored
 |---|---:|---|
 | Smoke | 10k–100k | Shapes / loss / OOM |
 | Pilot | 100k–1M | Stability + throughput |
-| Main | 5M–20M | Actual story patterns |
+| Full | 5M–20M | Actual story patterns |
 
 Measure tokens/sec on your machine and size runs from that.
 
@@ -125,4 +124,4 @@ Measure tokens/sec on your machine and size runs from that.
 
 ## Next action
 
-**Tokenizer (component 1):** train byte-level BPE on the TinyStories train split and save artifacts.
+**Data loading (component 2):** tokenize the corpus with the saved BPE, pack into length-`T` windows, and yield shifted `(x, y)` batches.

@@ -6,7 +6,8 @@ Local datasets live under this directory and are gitignored (except this README)
 |---|---|
 | `raw/tinystories/` | TinyStories saved with Hugging Face `save_to_disk` |
 | `cache/huggingface/` | HF download cache |
-| `processed/` | Tokenized / windowed training artifacts (later) |
+| `processed/tokenizer/` | Trained BPE (`tokenizer.json` + `manifest.json`) |
+| `processed/` | Tokenized / windowed training artifacts (next) |
 
 ## Download TinyStories
 
@@ -29,3 +30,11 @@ uv run python scripts/download_tinystories.py --full --force
 ```
 
 Source: [`roneneldan/TinyStories`](https://huggingface.co/datasets/roneneldan/TinyStories).
+
+## Train tokenizer
+
+```bash
+uv run python scripts/train_tokenizer.py                   # vocab 8192 on full train split
+uv run python scripts/train_tokenizer.py --max-texts 2000  # faster smoke run
+uv run python scripts/train_tokenizer.py --demo-only
+```
