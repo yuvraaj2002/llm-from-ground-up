@@ -1,12 +1,10 @@
 """Token embedding lookup: token ids → dense vectors.
 
-Matches the architecture diagram step:
   Token ids (B, N) → Embedding lookup → Embeddings (B, N, E)
 
-This is a trainable ``(V, E)`` table (not a multi-layer net). Row ``i`` is the
-vector for token id ``i``. Weights are initialized randomly and updated by
-backprop when the full network trains. The same ``weight`` matrix can later be
-tied as the LM head (E → V).
+Trainable ``(V, E)`` table. Row ``i`` is the vector for token id ``i``.
+Initialized randomly; updated by backprop. ``weight`` can later be tied as
+the LM head (E → V).
 """
 
 from __future__ import annotations
@@ -14,22 +12,18 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 
+from mini_llm.config import DEFAULT_MODEL
+
 
 class TokenEmbedding(nn.Module):
-    """Lookup table from token ids to embedding vectors.
-
-    Args:
-        vocab_size: ``V`` — number of token ids (rows in the table).
-        embed_dim: ``E`` — width of each embedding vector.
-        init_std: std of the normal init for ``weight`` (GPT-style default 0.02).
-    """
+    """Lookup table from token ids to embedding vectors."""
 
     def __init__(
         self,
-        vocab_size: int,
-        embed_dim: int,
+        vocab_size: int = DEFAULT_MODEL.vocab_size,
+        embed_dim: int = DEFAULT_MODEL.embed_dim,
         *,
-        init_std: float = 0.02,
+        init_std: float = DEFAULT_MODEL.embed_init_std,
     ) -> None:
         super().__init__()
         if vocab_size <= 0:
@@ -39,7 +33,6 @@ class TokenEmbedding(nn.Module):
 
         self.vocab_size = vocab_size
         self.embed_dim = embed_dim
-        # Trainable (V, E) table — optimizers will update these during training.
         self.weight = nn.Parameter(torch.empty(vocab_size, embed_dim))
         self._init_std = init_std
         self.reset_parameters()
@@ -48,19 +41,11 @@ class TokenEmbedding(nn.Module):
         nn.init.normal_(self.weight, mean=0.0, std=self._init_std)
 
     def forward(self, token_ids: torch.Tensor) -> torch.Tensor:
-        """Look up embeddings for a batch of token ids.
-
-        Args:
-            token_ids: Integer tensor of shape ``(B, N)`` (padded batch).
-
-        Returns:
-            Float tensor of shape ``(B, N, E)``.
-        """
+        """``(B, N)`` token ids → ``(B, N, E)`` embeddings."""
         if token_ids.ndim != 2:
             raise ValueError(
                 f"token_ids must have shape (B, N), got {tuple(token_ids.shape)}"
             )
-        # Advanced indexing: each id selects its row from the (V, E) table.
         return self.weight[token_ids]
 
     def extra_repr(self) -> str:

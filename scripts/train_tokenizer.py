@@ -17,12 +17,13 @@ from pathlib import Path
 
 from datasets import load_from_disk
 
-from mini_llm.tokenizer import BASE_VOCAB_SIZE, BPETokenizer
+from mini_llm.config import BASE_VOCAB_SIZE, DEFAULT_MODEL
+from mini_llm.tokenizer import BPETokenizer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATA_DIR = PROJECT_ROOT / "data" / "raw" / "tinystories"
 DEFAULT_OUT_DIR = PROJECT_ROOT / "data" / "processed" / "tokenizer"
-DEFAULT_VOCAB_SIZE = 4096
+DEFAULT_VOCAB_SIZE = DEFAULT_MODEL.vocab_size
 DEFAULT_MAX_TEXTS = 2000  # enough for TinyStories BPE; full split is optional
 
 
