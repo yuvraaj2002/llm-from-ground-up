@@ -29,13 +29,13 @@ Decoder-only Transformer with RoPE, Pre-RMSNorm, SwiGLU, and tied embeddings. De
 
 ## Roadmap (high level)
 
-1. **Foundations** — bigram baseline, softmax/cross-entropy, seeds and device setup
-2. **Data & tokenizer** — corpus splits, byte-level BPE, tokenization
-3. **Transformer blocks** — embeddings, attention (MHA → GQA), RoPE, SwiGLU, RMSNorm
-4. **Training** — batches, AdamW, schedules, checkpoints, validation loss
-5. **Generation & evaluation** — autoregressive decoding, metrics, ablations
+1. **Tokenizer** — byte-level BPE on TinyStories train split
+2. **Data loading** — tokenize, window, shifted `(x, y)` batches
+3. **Model** — embeddings, attention, RoPE, SwiGLU, RMSNorm → full decoder
+4. **Training** — CE loss, AdamW, checkpoints
+5. **Generation** — sampling (+ optional KV cache)
 
-See [`LLM_FROM_SCRATCH_ROADMAP.md`](./LLM_FROM_SCRATCH_ROADMAP.md) for the full phase-by-phase plan, exit criteria, and design notes.
+See [`LLM_FROM_SCRATCH_ROADMAP.md`](./LLM_FROM_SCRATCH_ROADMAP.md) for the component checklist.
 
 ## Environment
 
