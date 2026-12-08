@@ -1,3 +1,5 @@
+![LLM From Ground Up banner](assets/banner.png)
+
 # Building an LLM From Scratch
 
 A first-principles engineering project: train a small, modern decoder-only language model from randomly initialized weights — from raw text through tokenization, architecture, training, and autoregressive generation.
